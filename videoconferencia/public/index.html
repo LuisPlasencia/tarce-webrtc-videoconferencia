@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Videoconferencia P2P con WebRTC · Laboratorio 3 de TARCE">
+    <title>Videoconferencia WebRTC · Laboratorio 3</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600&display=swap">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="site-header">
+    <a class="site-brand" href="index.html">TARCE</a>
+    <nav class="site-nav" aria-label="Enlaces">
+        <a href="https://github.com/LuisPlasencia/tarce-webrtc-videoconferencia">Código en GitHub</a>
+    </nav>
+</header>
+
+<main class="hero">
+    <div class="hero-content">
+        <p class="hero-kicker">Laboratorio 3</p>
+        <h1 class="hero-title">Videoconferencia WebRTC</h1>
+        <p class="hero-course">Tecnologías y Arquitecturas de Redes de Comunicación Emergentes</p>
+        <p class="hero-text">Videollamadas entre navegadores sin plug-ins. El servidor solo presenta a los participantes; el audio, el vídeo y el chat viajan cifrados directamente de un equipo a otro.</p>
+
+        <form class="form-card join-form" id="joinForm" novalidate>
+            <div class="form-field">
+                <label for="displayNameInput">Tu nombre</label>
+                <input id="displayNameInput" name="displayName" type="text" maxlength="40" autocomplete="name" required>
+            </div>
+            <div class="form-field">
+                <label for="roomNameInput">Sala</label>
+                <input id="roomNameInput" name="roomName" type="text" maxlength="40" pattern="[a-zA-Z0-9_\-]{1,40}" required aria-describedby="roomNameHint">
+                <span class="form-hint" id="roomNameHint">Letras, números, guiones. Comparte el mismo nombre de sala para coincidir.</span>
+            </div>
+            <p class="form-error" id="joinFormError" role="alert" hidden></p>
+            <div class="hero-actions">
+                <button class="button button-primary" type="submit">Entrar en la sala</button>
+                <button class="button" id="randomRoomButton" type="button">Sala nueva</button>
+            </div>
+        </form>
+    </div>
+
+    <figure class="network-figure">
+        <svg class="network" viewBox="0 0 530 450" role="img" aria-label="Cuatro equipos conectados entre sí directamente (malla P2P) y, con líneas discontinuas, a un servidor de señalización">
+            <defs>
+                <g id="host-icon">
+                    <rect x="-17" y="-13" width="34" height="22" rx="3" class="host-screen"/>
+                    <path d="M-7 15 H7 M0 9 V15" class="host-stand"/>
+                </g>
+                <g id="server-icon">
+                    <rect x="-28" y="-22" width="56" height="44" rx="5" class="server-body"/>
+                    <path d="M-18 -8 H18 M-18 6 H18" class="server-lines"/>
+                    <circle cx="20" cy="-8" r="2.5" class="server-led"/>
+                    <circle cx="20" cy="6" r="2.5" class="server-led"/>
+                </g>
+            </defs>
+
+            <g class="signaling-links">
+                <line x1="265" y1="82" x2="80" y2="215" class="signaling-link"/>
+                <line x1="265" y1="82" x2="450" y2="215" class="signaling-link"/>
+                <line x1="265" y1="82" x2="170" y2="375" class="signaling-link"/>
+                <line x1="265" y1="82" x2="360" y2="375" class="signaling-link"/>
+            </g>
+
+            <g class="network-links">
+                <line x1="80" y1="230" x2="450" y2="230" class="network-link"/>
+                <line x1="80" y1="230" x2="170" y2="390" class="network-link"/>
+                <line x1="80" y1="230" x2="360" y2="390" class="network-link"/>
+                <line x1="450" y1="230" x2="170" y2="390" class="network-link"/>
+                <line x1="450" y1="230" x2="360" y2="390" class="network-link"/>
+                <line x1="170" y1="390" x2="360" y2="390" class="network-link"/>
+            </g>
+
+            <!-- Media packets only travel peer to peer, never through the signaling server -->
+            <g class="packets">
+                <circle r="5" class="packet">
+                    <animateMotion dur="2.8s" repeatCount="indefinite" path="M80 230 L360 390"/>
+                </circle>
+                <circle r="5" class="packet">
+                    <animateMotion dur="2.8s" begin="-0.9s" repeatCount="indefinite" path="M450 230 L170 390"/>
+                </circle>
+                <circle r="5" class="packet">
+                    <animateMotion dur="2.8s" begin="-1.8s" repeatCount="indefinite" path="M170 390 L360 390"/>
+                </circle>
+                <circle r="5" class="packet">
+                    <animateMotion dur="2.8s" begin="-0.4s" repeatCount="indefinite" path="M450 230 L80 230"/>
+                </circle>
+            </g>
+
+            <g class="network-nodes">
+                <use href="#server-icon" transform="translate(265 60)"/>
+                <use href="#host-icon" transform="translate(80 230)"/>
+                <use href="#host-icon" transform="translate(450 230)"/>
+                <use href="#host-icon" transform="translate(170 390)"/>
+                <use href="#host-icon" transform="translate(360 390)"/>
+            </g>
+
+            <g class="node-labels">
+                <text x="265" y="20" text-anchor="middle" class="node-label">Señalización</text>
+                <text x="80" y="266" text-anchor="middle" class="node-label">Peer A</text>
+                <text x="450" y="266" text-anchor="middle" class="node-label">Peer B</text>
+                <text x="170" y="426" text-anchor="middle" class="node-label">Peer C</text>
+                <text x="360" y="426" text-anchor="middle" class="node-label">Peer D</text>
+            </g>
+        </svg>
+        <figcaption class="network-legend">
+            <span class="legend-item"><span class="legend-swatch legend-media" aria-hidden="true"></span>Audio, vídeo y chat (P2P, DTLS-SRTP)</span>
+            <span class="legend-item"><span class="legend-swatch legend-signaling" aria-hidden="true"></span>Señalización (WebSocket)</span>
+        </figcaption>
+    </figure>
+</main>
+
+<footer class="site-footer">
+    <span>Luis Plasencia Pulido · Máster en Ingeniería de Telecomunicación</span>
+    <a href="https://eite.ulpgc.es/en/home/">Escuela de Ingeniería de Telecomunicación y Electrónica (EITE), ULPGC</a>
+</footer>
+
+<script type="module" src="js/landing.js"></script>
+</body>
+</html>
