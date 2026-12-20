@@ -1,0 +1,52 @@
+const CAMERA_CONSTRAINTS = {width: {ideal: 640}, height: {ideal: 480}, frameRate: {ideal: 30}};
+
+const CAPTURE_ATTEMPTS = [
+  {constraints: {audio: true, video: CAMERA_CONSTRAINTS}, description: 'cámara y micrófono'},
+  {constraints: {audio: true, video: false}, description: 'solo micrófono'},
+  {constraints: {audio: false, video: CAMERA_CONSTRAINTS}, description: 'solo cámara'},
+];
+
+export class MediaManager {
+  constructor() {
+    this.localStream = null;
+    this.cameraVideoTrack = null;
+  }
+
+  async startCapture() {
+    let lastError = null;
+    for (const attempt of CAPTURE_ATTEMPTS) {
+      try {
+        this.localStream = await navigator.mediaDevices.getUserMedia(attempt.constraints);
+        console.log(`getUserMedia: capturando ${attempt.description}`);
+        break;
+      } catch (error) {
+        console.warn(`getUserMedia (${attempt.description}) falló: ${error.name}`);
+        lastError = error;
+      }
+    }
+    if (!this.localStream) {
+      this.localStream = new MediaStream();
+      return {captureError: lastError};
+    }
+    this.cameraVideoTrack = this.localStream.getVideoTracks()[0] || null;
+    return {captureError: null};
+  }
+
+  getAudioTrack() {
+    return this.localStream ? this.localStream.getAudioTracks()[0] || null : null;
+  }
+
+  getOutgoingVideoTrack() {
+    return this.cameraVideoTrack;
+  }
+
+  hasCamera() {
+    return this.cameraVideoTrack !== null;
+  }
+
+  stopCapture() {
+    if (this.localStream) {
+      this.localStream.getTracks().forEach(track => track.stop());
+    }
+  }
+}
