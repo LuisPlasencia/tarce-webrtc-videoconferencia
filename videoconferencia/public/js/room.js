@@ -10,6 +10,7 @@ import {SignalingClient, buildSignalingUrl} from './signaling-client.js';
 import {MediaManager} from './media-manager.js';
 import {PeerConnectionManager} from './peer-connection-manager.js';
 import {VideoGrid} from './video-grid.js';
+import {ControlsBar} from './controls-bar.js';
 
 const ROOM_NAME_PATTERN = /^[a-zA-Z0-9_-]{1,40}$/;
 const FALLBACK_ICE_SERVERS = [{urls: 'stun:stun.l.google.com:19302'}];
@@ -25,6 +26,10 @@ const displayName = (pageParameters.get('name') || '').trim() || 'Invitado';
 
 const mediaManager = new MediaManager();
 const videoGrid = new VideoGrid(document.getElementById('videoGrid'));
+const controlsBar = new ControlsBar({
+  microphone: document.getElementById('microphoneButton'),
+  camera: document.getElementById('cameraButton'),
+});
 const remoteDisplayNames = new Map();
 let signalingClient;
 let peerConnectionManager;
@@ -57,6 +62,44 @@ function removeRemoteParticipant(participantId) {
   remoteDisplayNames.delete(participantId);
 }
 
+function getLocalMediaState() {
+  return {
+    kind: 'media-state',
+    audioEnabled: mediaManager.isMicrophoneEnabled(),
+    videoEnabled: mediaManager.isCameraEnabled(),
+  };
+}
+
+function refreshLocalMediaState() {
+  const localMediaState = getLocalMediaState();
+  videoGrid.setMediaState('local', localMediaState);
+  controlsBar.setToggle('microphone', {isActive: localMediaState.audioEnabled, activeLabel: 'Silenciar micro', inactiveLabel: 'Activar micro'});
+  controlsBar.setToggle('camera', {isActive: localMediaState.videoEnabled, activeLabel: 'Apagar cámara', inactiveLabel: 'Encender cámara'});
+  if (peerConnectionManager) {
+    peerConnectionManager.broadcastData(localMediaState);
+  }
+}
+
+function toggleMicrophone() {
+  mediaManager.setMicrophoneEnabled(!mediaManager.isMicrophoneEnabled());
+  refreshLocalMediaState();
+}
+
+function toggleCamera() {
+  mediaManager.setCameraEnabled(!mediaManager.isCameraEnabled());
+  refreshLocalMediaState();
+}
+
+function handleDataMessage(participantId, message) {
+  switch (message.kind) {
+    case 'media-state':
+      videoGrid.setMediaState(participantId, {audioEnabled: Boolean(message.audioEnabled), videoEnabled: Boolean(message.videoEnabled)});
+      break;
+    default:
+      console.warn('Tipo de mensaje del canal de datos desconocido', message.kind);
+  }
+}
+
 function registerPeerConnectionEvents() {
   peerConnectionManager.on('remoteStream', (participantId, remoteStream) => {
     videoGrid.attachRemoteStream(participantId, remoteStream);
@@ -64,6 +107,10 @@ function registerPeerConnectionEvents() {
   peerConnectionManager.on('connectionStateChange', (participantId, connectionState) => {
     videoGrid.setConnectionState(participantId, connectionState);
   });
+  peerConnectionManager.on('dataChannelOpen', participantId => {
+    peerConnectionManager.sendDataTo(participantId, getLocalMediaState());
+  });
+  peerConnectionManager.on('dataMessage', handleDataMessage);
 }
 
 function registerSignalingEvents() {
@@ -124,6 +171,9 @@ async function start() {
     showNotice(`No se pudo acceder a la cámara ni al micrófono (${captureError.name}). Entras solo como espectador.`, 'error');
   }
   videoGrid.addLocalTile(mediaManager.localStream, displayName);
+  controlsBar.setEnabled('microphone', mediaManager.hasMicrophone());
+  controlsBar.setEnabled('camera', mediaManager.hasCamera());
+  refreshLocalMediaState();
 
   const iceServers = await loadIceServers();
   signalingClient = new SignalingClient(buildSignalingUrl(window.location));
@@ -145,6 +195,8 @@ async function start() {
 }
 
 copyLinkButton.addEventListener('click', copyRoomLink);
+controlsBar.onClick('microphone', toggleMicrophone);
+controlsBar.onClick('camera', toggleCamera);
 hangupButton.addEventListener('click', hangup);
 window.addEventListener('pagehide', () => {
   if (peerConnectionManager) {

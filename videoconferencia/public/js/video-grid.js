@@ -36,14 +36,18 @@ export class VideoGrid {
     const nameElement = document.createElement('span');
     nameElement.className = 'tile-name';
     nameElement.textContent = isLocal ? `${displayName} (tú)` : displayName;
+    const microphoneMutedElement = document.createElement('span');
+    microphoneMutedElement.className = 'tile-badge tile-muted';
+    microphoneMutedElement.textContent = 'Micro silenciado';
+    microphoneMutedElement.hidden = true;
     const statusElement = document.createElement('span');
     statusElement.className = 'tile-status';
-    captionElement.append(nameElement, statusElement);
+    captionElement.append(nameElement, microphoneMutedElement, statusElement);
 
     tileElement.append(videoElement, avatarElement, captionElement);
     this.gridElement.append(tileElement);
 
-    const tile = {tileElement, videoElement, statusElement};
+    const tile = {tileElement, videoElement, statusElement, microphoneMutedElement, hasVideoTrack: false, isVideoEnabled: true};
     this.tilesByParticipantId.set(participantId, tile);
     this.updateLayout();
     return tile;
@@ -65,18 +69,33 @@ export class VideoGrid {
     return tile;
   }
 
+  refreshVideoVisibility(tile) {
+    tile.tileElement.classList.toggle('has-video', tile.hasVideoTrack && tile.isVideoEnabled);
+  }
+
   showStream(tile, stream) {
-    tile.videoElement.srcObject = stream;
-    tile.tileElement.classList.toggle('has-video', stream.getVideoTracks().length > 0);
+    if (tile.videoElement.srcObject !== stream) {
+      tile.videoElement.srcObject = stream;
+    }
+    tile.hasVideoTrack = stream.getVideoTracks().length > 0;
+    this.refreshVideoVisibility(tile);
   }
 
   attachRemoteStream(participantId, remoteStream) {
     const tile = this.tilesByParticipantId.get(participantId);
-    if (tile && tile.videoElement.srcObject !== remoteStream) {
+    if (tile) {
       this.showStream(tile, remoteStream);
-    } else if (tile) {
-      tile.tileElement.classList.toggle('has-video', remoteStream.getVideoTracks().length > 0);
     }
+  }
+
+  setMediaState(participantId, {audioEnabled, videoEnabled}) {
+    const tile = this.tilesByParticipantId.get(participantId);
+    if (!tile) {
+      return;
+    }
+    tile.microphoneMutedElement.hidden = audioEnabled;
+    tile.isVideoEnabled = videoEnabled;
+    this.refreshVideoVisibility(tile);
   }
 
   setConnectionState(participantId, connectionState) {

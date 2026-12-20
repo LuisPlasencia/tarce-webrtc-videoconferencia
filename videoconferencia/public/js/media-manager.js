@@ -44,6 +44,33 @@ export class MediaManager {
     return this.cameraVideoTrack !== null;
   }
 
+  hasMicrophone() {
+    return this.getAudioTrack() !== null;
+  }
+
+  // A disabled track keeps its RTP sender: the peer receives silence or black frames, no renegotiation is needed
+  setMicrophoneEnabled(isEnabled) {
+    const audioTrack = this.getAudioTrack();
+    if (audioTrack) {
+      audioTrack.enabled = isEnabled;
+    }
+  }
+
+  setCameraEnabled(isEnabled) {
+    if (this.cameraVideoTrack) {
+      this.cameraVideoTrack.enabled = isEnabled;
+    }
+  }
+
+  isMicrophoneEnabled() {
+    const audioTrack = this.getAudioTrack();
+    return audioTrack !== null && audioTrack.enabled;
+  }
+
+  isCameraEnabled() {
+    return this.cameraVideoTrack !== null && this.cameraVideoTrack.enabled;
+  }
+
   stopCapture() {
     if (this.localStream) {
       this.localStream.getTracks().forEach(track => track.stop());

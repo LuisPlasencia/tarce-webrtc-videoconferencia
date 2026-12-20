@@ -246,6 +246,7 @@ a:focus-visible,
 }
 
 .tile-name,
+.tile-badge,
 .tile-status {
   padding: 2px 10px;
   border-radius: 999px;
@@ -253,6 +254,10 @@ a:focus-visible,
   color: #fff;
   font-size: 0.875rem;
   font-weight: 600;
+}
+
+.tile-muted {
+  background: rgba(198, 40, 40, 0.9);
 }
 
 .tile-status:empty {
@@ -292,6 +297,17 @@ a:focus-visible,
 .control-button:hover {
   background: var(--ink);
   color: var(--paper);
+}
+
+.control-button.is-off {
+  border-color: var(--danger);
+  background: #FCEBEB;
+  color: #7A1E1E;
+}
+
+.control-button.is-off:hover {
+  background: var(--danger);
+  color: #fff;
 }
 
 .control-button:disabled {
