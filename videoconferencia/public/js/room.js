@@ -12,6 +12,8 @@ import {PeerConnectionManager} from './peer-connection-manager.js';
 import {VideoGrid} from './video-grid.js';
 import {ControlsBar} from './controls-bar.js';
 import {ChatPanel} from './chat-panel.js';
+import {StatsMonitor} from './stats-monitor.js';
+import {StatsPanel} from './stats-panel.js';
 
 const ROOM_NAME_PATTERN = /^[a-zA-Z0-9_-]{1,40}$/;
 const FALLBACK_ICE_SERVERS = [{urls: 'stun:stun.l.google.com:19302'}];
@@ -32,6 +34,7 @@ const controlsBar = new ControlsBar({
   camera: document.getElementById('cameraButton'),
   screenShare: document.getElementById('screenShareButton'),
   chat: document.getElementById('chatButton'),
+  stats: document.getElementById('statsButton'),
 });
 const chatPanel = new ChatPanel({
   panelElement: document.getElementById('chatPanel'),
@@ -40,9 +43,15 @@ const chatPanel = new ChatPanel({
   inputElement: document.getElementById('chatInput'),
   onSendMessage: sendChatMessage,
 });
+const statsPanel = new StatsPanel({
+  panelElement: document.getElementById('statsPanel'),
+  contentElement: document.getElementById('statsContent'),
+  getDisplayName: participantId => remoteDisplayNames.get(participantId) || 'Participante',
+});
 const remoteDisplayNames = new Map();
 let signalingClient;
 let peerConnectionManager;
+let statsMonitor;
 let unreadChatMessages = 0;
 
 function showNotice(message, severity = 'info') {
@@ -70,6 +79,7 @@ function addRemoteParticipant(participantId, remoteDisplayName) {
 function removeRemoteParticipant(participantId) {
   const remoteDisplayName = remoteDisplayNames.get(participantId);
   peerConnectionManager.closePeerSession(participantId);
+  statsMonitor.forget(participantId);
   videoGrid.removeTile(participantId);
   remoteDisplayNames.delete(participantId);
   if (remoteDisplayName) {
@@ -82,12 +92,33 @@ function refreshChatButton() {
   controlsBar.setHighlighted('chat', chatPanel.isVisible());
 }
 
+function setStatsPanelVisible(isVisible) {
+  statsPanel.setVisible(isVisible);
+  controlsBar.setHighlighted('stats', isVisible);
+  if (isVisible) {
+    statsMonitor.start();
+  } else {
+    statsMonitor.stop();
+  }
+}
+
 function toggleChatPanel() {
-  chatPanel.setVisible(!chatPanel.isVisible());
-  if (chatPanel.isVisible()) {
+  const willShowChat = !chatPanel.isVisible();
+  if (willShowChat) {
+    setStatsPanelVisible(false);
     unreadChatMessages = 0;
   }
+  chatPanel.setVisible(willShowChat);
   refreshChatButton();
+}
+
+function toggleStatsPanel() {
+  const willShowStats = !statsPanel.isVisible();
+  if (willShowStats) {
+    chatPanel.setVisible(false);
+    refreshChatButton();
+  }
+  setStatsPanelVisible(willShowStats);
 }
 
 function sendChatMessage(messageText) {
@@ -233,6 +264,7 @@ function registerSignalingEvents() {
 }
 
 function hangup() {
+  statsMonitor.stop();
   peerConnectionManager.closeAll();
   mediaManager.stopCapture();
   signalingClient.close();
@@ -271,6 +303,7 @@ async function start() {
   const iceServers = await loadIceServers();
   signalingClient = new SignalingClient(buildSignalingUrl(window.location));
   peerConnectionManager = new PeerConnectionManager({iceServers, signalingClient, mediaManager});
+  statsMonitor = new StatsMonitor(peerConnectionManager, peerSummaries => statsPanel.render(peerSummaries));
   registerPeerConnectionEvents();
   registerSignalingEvents();
 
@@ -292,6 +325,7 @@ controlsBar.onClick('microphone', toggleMicrophone);
 controlsBar.onClick('camera', toggleCamera);
 controlsBar.onClick('screenShare', toggleScreenShare);
 controlsBar.onClick('chat', toggleChatPanel);
+controlsBar.onClick('stats', toggleStatsPanel);
 hangupButton.addEventListener('click', hangup);
 window.addEventListener('pagehide', () => {
   if (peerConnectionManager) {

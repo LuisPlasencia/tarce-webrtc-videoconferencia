@@ -284,7 +284,7 @@ a:focus-visible,
 .side-panel {
   display: flex;
   flex-direction: column;
-  width: 340px;
+  width: 380px;
   min-height: 0;
   padding: 18px;
   border: 1px solid var(--line);
@@ -363,6 +363,47 @@ a:focus-visible,
 .chat-form input:focus-visible {
   outline: 3px solid var(--packet);
   outline-offset: 1px;
+}
+
+.stats-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.stats-card {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.stats-card h3 {
+  margin: 0 0 8px;
+  font-size: 1.0625rem;
+}
+
+.stats-card dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.stats-card dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.stats-card dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.empty-state {
+  color: var(--muted);
 }
 
 .controls-bar {

@@ -48,6 +48,12 @@
             <button class="button button-primary button-small" type="submit">Enviar</button>
         </form>
     </aside>
+
+    <aside class="side-panel" id="statsPanel" aria-labelledby="statsTitle" hidden>
+        <h2 class="side-panel-title" id="statsTitle">Estadísticas</h2>
+        <p class="side-panel-hint">Datos de getStats() de cada RTCPeerConnection, actualizados cada segundo.</p>
+        <div class="stats-content" id="statsContent"></div>
+    </aside>
 </main>
 
 <nav class="controls-bar" aria-label="Controles de la llamada">
@@ -55,6 +61,7 @@
     <button class="control-button" id="cameraButton" type="button">Apagar cámara</button>
     <button class="control-button" id="screenShareButton" type="button">Compartir pantalla</button>
     <button class="control-button" id="chatButton" type="button">Chat</button>
+    <button class="control-button" id="statsButton" type="button">Estadísticas</button>
     <button class="control-button control-hangup" id="hangupButton" type="button">Salir</button>
 </nav>
 
