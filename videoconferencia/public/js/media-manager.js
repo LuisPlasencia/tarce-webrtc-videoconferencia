@@ -10,6 +10,7 @@ export class MediaManager {
   constructor() {
     this.localStream = null;
     this.cameraVideoTrack = null;
+    this.screenVideoTrack = null;
   }
 
   async startCapture() {
@@ -37,7 +38,7 @@ export class MediaManager {
   }
 
   getOutgoingVideoTrack() {
-    return this.cameraVideoTrack;
+    return this.screenVideoTrack || this.cameraVideoTrack;
   }
 
   hasCamera() {
@@ -71,7 +72,32 @@ export class MediaManager {
     return this.cameraVideoTrack !== null && this.cameraVideoTrack.enabled;
   }
 
+  canShareScreen() {
+    return this.hasCamera() && typeof navigator.mediaDevices.getDisplayMedia === 'function';
+  }
+
+  isSharingScreen() {
+    return this.screenVideoTrack !== null;
+  }
+
+  async startScreenShare(onScreenShareEnded) {
+    const screenStream = await navigator.mediaDevices.getDisplayMedia({video: true, audio: false});
+    this.screenVideoTrack = screenStream.getVideoTracks()[0];
+    // Fired when the user stops sharing from the browser's own "Stop sharing" bar
+    this.screenVideoTrack.addEventListener('ended', onScreenShareEnded, {once: true});
+    console.log(`getDisplayMedia: compartiendo "${this.screenVideoTrack.label}"`);
+    return this.screenVideoTrack;
+  }
+
+  stopScreenShare() {
+    if (this.screenVideoTrack) {
+      this.screenVideoTrack.stop();
+      this.screenVideoTrack = null;
+    }
+  }
+
   stopCapture() {
+    this.stopScreenShare();
     if (this.localStream) {
       this.localStream.getTracks().forEach(track => track.stop());
     }

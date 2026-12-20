@@ -36,18 +36,30 @@ export class VideoGrid {
     const nameElement = document.createElement('span');
     nameElement.className = 'tile-name';
     nameElement.textContent = isLocal ? `${displayName} (tú)` : displayName;
+    const screenShareElement = document.createElement('span');
+    screenShareElement.className = 'tile-badge tile-screen';
+    screenShareElement.textContent = 'Compartiendo pantalla';
+    screenShareElement.hidden = true;
     const microphoneMutedElement = document.createElement('span');
     microphoneMutedElement.className = 'tile-badge tile-muted';
     microphoneMutedElement.textContent = 'Micro silenciado';
     microphoneMutedElement.hidden = true;
     const statusElement = document.createElement('span');
     statusElement.className = 'tile-status';
-    captionElement.append(nameElement, microphoneMutedElement, statusElement);
+    captionElement.append(nameElement, screenShareElement, microphoneMutedElement, statusElement);
 
     tileElement.append(videoElement, avatarElement, captionElement);
     this.gridElement.append(tileElement);
 
-    const tile = {tileElement, videoElement, statusElement, microphoneMutedElement, hasVideoTrack: false, isVideoEnabled: true};
+    const tile = {
+      tileElement,
+      videoElement,
+      statusElement,
+      microphoneMutedElement,
+      screenShareElement,
+      hasVideoTrack: false,
+      isVideoEnabled: true,
+    };
     this.tilesByParticipantId.set(participantId, tile);
     this.updateLayout();
     return tile;
@@ -88,13 +100,26 @@ export class VideoGrid {
     }
   }
 
-  setMediaState(participantId, {audioEnabled, videoEnabled}) {
+  setMediaState(participantId, {audioEnabled, videoEnabled, isSharingScreen}) {
     const tile = this.tilesByParticipantId.get(participantId);
     if (!tile) {
       return;
     }
     tile.microphoneMutedElement.hidden = audioEnabled;
+    tile.screenShareElement.hidden = !isSharingScreen;
+    tile.tileElement.classList.toggle('is-screen-share', Boolean(isSharingScreen));
     tile.isVideoEnabled = videoEnabled;
+    this.refreshVideoVisibility(tile);
+  }
+
+  showLocalVideoTrack(videoTrack, isScreenShare) {
+    const tile = this.tilesByParticipantId.get('local');
+    if (!tile || !videoTrack) {
+      return;
+    }
+    tile.videoElement.srcObject = new MediaStream([videoTrack]);
+    tile.hasVideoTrack = true;
+    tile.tileElement.classList.toggle('is-mirrored', !isScreenShare);
     this.refreshVideoVisibility(tile);
   }
 

@@ -188,6 +188,19 @@ export class PeerConnectionManager {
     }
   }
 
+  // replaceTrack swaps what an existing RTP sender transmits without a new offer/answer exchange
+  async replaceOutgoingVideoTrack(videoTrack) {
+    const replacements = this.getPeerSessions().map(({peerConnection, remoteParticipantId}) => {
+      const videoTransceiver = peerConnection.getTransceivers().find(transceiver => transceiver.receiver.track.kind === 'video');
+      if (!videoTransceiver) {
+        return Promise.resolve();
+      }
+      console.log(`[${shortId(remoteParticipantId)}] replaceTrack (${videoTrack ? videoTrack.label : 'sin vídeo'})`);
+      return videoTransceiver.sender.replaceTrack(videoTrack);
+    });
+    await Promise.all(replacements);
+  }
+
   closePeerSession(remoteParticipantId) {
     const peerSession = this.peerSessionsById.get(remoteParticipantId);
     if (!peerSession) {

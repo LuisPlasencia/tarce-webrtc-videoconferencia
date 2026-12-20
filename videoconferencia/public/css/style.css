@@ -260,6 +260,14 @@ a:focus-visible,
   background: rgba(198, 40, 40, 0.9);
 }
 
+.tile-screen {
+  background: rgba(47, 91, 234, 0.9);
+}
+
+.video-tile.is-screen-share {
+  border-color: var(--signal);
+}
+
 .tile-status:empty {
   display: none;
 }

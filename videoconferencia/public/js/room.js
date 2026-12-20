@@ -30,6 +30,7 @@ const videoGrid = new VideoGrid(document.getElementById('videoGrid'));
 const controlsBar = new ControlsBar({
   microphone: document.getElementById('microphoneButton'),
   camera: document.getElementById('cameraButton'),
+  screenShare: document.getElementById('screenShareButton'),
   chat: document.getElementById('chatButton'),
 });
 const chatPanel = new ChatPanel({
@@ -109,10 +110,12 @@ function receiveChatMessage(participantId, message) {
 }
 
 function getLocalMediaState() {
+  const isSharingScreen = mediaManager.isSharingScreen();
   return {
     kind: 'media-state',
     audioEnabled: mediaManager.isMicrophoneEnabled(),
-    videoEnabled: mediaManager.isCameraEnabled(),
+    videoEnabled: isSharingScreen || mediaManager.isCameraEnabled(),
+    isSharingScreen,
   };
 }
 
@@ -120,7 +123,9 @@ function refreshLocalMediaState() {
   const localMediaState = getLocalMediaState();
   videoGrid.setMediaState('local', localMediaState);
   controlsBar.setToggle('microphone', {isActive: localMediaState.audioEnabled, activeLabel: 'Silenciar micro', inactiveLabel: 'Activar micro'});
-  controlsBar.setToggle('camera', {isActive: localMediaState.videoEnabled, activeLabel: 'Apagar cámara', inactiveLabel: 'Encender cámara'});
+  controlsBar.setToggle('camera', {isActive: mediaManager.isCameraEnabled(), activeLabel: 'Apagar cámara', inactiveLabel: 'Encender cámara'});
+  controlsBar.setLabel('screenShare', localMediaState.isSharingScreen ? 'Dejar de compartir' : 'Compartir pantalla');
+  controlsBar.setHighlighted('screenShare', localMediaState.isSharingScreen);
   if (peerConnectionManager) {
     peerConnectionManager.broadcastData(localMediaState);
   }
@@ -136,10 +141,47 @@ function toggleCamera() {
   refreshLocalMediaState();
 }
 
+async function startScreenShare() {
+  let screenVideoTrack;
+  try {
+    screenVideoTrack = await mediaManager.startScreenShare(stopScreenShare);
+  } catch (error) {
+    if (error.name !== 'NotAllowedError') {
+      showNotice(`No se pudo compartir la pantalla (${error.name}).`, 'error');
+    }
+    return;
+  }
+  await peerConnectionManager.replaceOutgoingVideoTrack(screenVideoTrack);
+  videoGrid.showLocalVideoTrack(screenVideoTrack, true);
+  refreshLocalMediaState();
+}
+
+async function stopScreenShare() {
+  if (!mediaManager.isSharingScreen()) {
+    return;
+  }
+  mediaManager.stopScreenShare();
+  await peerConnectionManager.replaceOutgoingVideoTrack(mediaManager.cameraVideoTrack);
+  videoGrid.showLocalVideoTrack(mediaManager.cameraVideoTrack, false);
+  refreshLocalMediaState();
+}
+
+function toggleScreenShare() {
+  if (mediaManager.isSharingScreen()) {
+    stopScreenShare();
+  } else {
+    startScreenShare();
+  }
+}
+
 function handleDataMessage(participantId, message) {
   switch (message.kind) {
     case 'media-state':
-      videoGrid.setMediaState(participantId, {audioEnabled: Boolean(message.audioEnabled), videoEnabled: Boolean(message.videoEnabled)});
+      videoGrid.setMediaState(participantId, {
+        audioEnabled: Boolean(message.audioEnabled),
+        videoEnabled: Boolean(message.videoEnabled),
+        isSharingScreen: Boolean(message.isSharingScreen),
+      });
       break;
     case 'chat':
       receiveChatMessage(participantId, message);
@@ -223,6 +265,7 @@ async function start() {
   videoGrid.addLocalTile(mediaManager.localStream, displayName);
   controlsBar.setEnabled('microphone', mediaManager.hasMicrophone());
   controlsBar.setEnabled('camera', mediaManager.hasCamera());
+  controlsBar.setEnabled('screenShare', mediaManager.canShareScreen());
   refreshLocalMediaState();
 
   const iceServers = await loadIceServers();
@@ -247,6 +290,7 @@ async function start() {
 copyLinkButton.addEventListener('click', copyRoomLink);
 controlsBar.onClick('microphone', toggleMicrophone);
 controlsBar.onClick('camera', toggleCamera);
+controlsBar.onClick('screenShare', toggleScreenShare);
 controlsBar.onClick('chat', toggleChatPanel);
 hangupButton.addEventListener('click', hangup);
 window.addEventListener('pagehide', () => {
