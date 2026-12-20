@@ -20,7 +20,7 @@ function findSelectedCandidatePair(statsReport) {
   });
   if (!selectedCandidatePair) {
     statsReport.forEach(report => {
-      if (report.type === 'candidate-pair' && report.nominated && report.state === 'succeeded') {
+      if (report.type === 'candidate-pair' && (report.nominated || report.selected) && report.state === 'succeeded') {
         selectedCandidatePair = report;
       }
     });
