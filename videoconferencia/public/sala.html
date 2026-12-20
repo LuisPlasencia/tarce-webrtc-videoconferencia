@@ -37,11 +37,23 @@
 
 <main class="room-layout">
     <section class="video-grid" id="videoGrid" aria-label="Participantes"></section>
+
+    <aside class="side-panel" id="chatPanel" aria-labelledby="chatTitle" hidden>
+        <h2 class="side-panel-title" id="chatTitle">Chat</h2>
+        <p class="side-panel-hint">Los mensajes viajan directamente entre navegadores por RTCDataChannel.</p>
+        <ul class="chat-messages" id="chatMessages"></ul>
+        <form class="chat-form" id="chatForm">
+            <label class="visually-hidden" for="chatInput">Mensaje</label>
+            <input id="chatInput" type="text" maxlength="500" autocomplete="off" placeholder="Escribe un mensaje">
+            <button class="button button-primary button-small" type="submit">Enviar</button>
+        </form>
+    </aside>
 </main>
 
 <nav class="controls-bar" aria-label="Controles de la llamada">
     <button class="control-button" id="microphoneButton" type="button">Silenciar micro</button>
     <button class="control-button" id="cameraButton" type="button">Apagar cámara</button>
+    <button class="control-button" id="chatButton" type="button">Chat</button>
     <button class="control-button control-hangup" id="hangupButton" type="button">Salir</button>
 </nav>
 

@@ -11,6 +11,7 @@ import {MediaManager} from './media-manager.js';
 import {PeerConnectionManager} from './peer-connection-manager.js';
 import {VideoGrid} from './video-grid.js';
 import {ControlsBar} from './controls-bar.js';
+import {ChatPanel} from './chat-panel.js';
 
 const ROOM_NAME_PATTERN = /^[a-zA-Z0-9_-]{1,40}$/;
 const FALLBACK_ICE_SERVERS = [{urls: 'stun:stun.l.google.com:19302'}];
@@ -29,10 +30,19 @@ const videoGrid = new VideoGrid(document.getElementById('videoGrid'));
 const controlsBar = new ControlsBar({
   microphone: document.getElementById('microphoneButton'),
   camera: document.getElementById('cameraButton'),
+  chat: document.getElementById('chatButton'),
+});
+const chatPanel = new ChatPanel({
+  panelElement: document.getElementById('chatPanel'),
+  messageListElement: document.getElementById('chatMessages'),
+  formElement: document.getElementById('chatForm'),
+  inputElement: document.getElementById('chatInput'),
+  onSendMessage: sendChatMessage,
 });
 const remoteDisplayNames = new Map();
 let signalingClient;
 let peerConnectionManager;
+let unreadChatMessages = 0;
 
 function showNotice(message, severity = 'info') {
   roomNoticeElement.textContent = message;
@@ -57,9 +67,45 @@ function addRemoteParticipant(participantId, remoteDisplayName) {
 }
 
 function removeRemoteParticipant(participantId) {
+  const remoteDisplayName = remoteDisplayNames.get(participantId);
   peerConnectionManager.closePeerSession(participantId);
   videoGrid.removeTile(participantId);
   remoteDisplayNames.delete(participantId);
+  if (remoteDisplayName) {
+    chatPanel.appendNotice(`${remoteDisplayName} ha salido de la sala`);
+  }
+}
+
+function refreshChatButton() {
+  controlsBar.setLabel('chat', unreadChatMessages > 0 ? `Chat (${unreadChatMessages})` : 'Chat');
+  controlsBar.setHighlighted('chat', chatPanel.isVisible());
+}
+
+function toggleChatPanel() {
+  chatPanel.setVisible(!chatPanel.isVisible());
+  if (chatPanel.isVisible()) {
+    unreadChatMessages = 0;
+  }
+  refreshChatButton();
+}
+
+function sendChatMessage(messageText) {
+  const chatMessage = {kind: 'chat', authorName: displayName, text: messageText, sentAt: Date.now()};
+  peerConnectionManager.broadcastData(chatMessage);
+  chatPanel.appendMessage({...chatMessage, isOwnMessage: true});
+}
+
+function receiveChatMessage(participantId, message) {
+  chatPanel.appendMessage({
+    authorName: remoteDisplayNames.get(participantId) || 'Participante',
+    text: String(message.text),
+    sentAt: Number(message.sentAt) || Date.now(),
+    isOwnMessage: false,
+  });
+  if (!chatPanel.isVisible()) {
+    unreadChatMessages += 1;
+    refreshChatButton();
+  }
 }
 
 function getLocalMediaState() {
@@ -95,6 +141,9 @@ function handleDataMessage(participantId, message) {
     case 'media-state':
       videoGrid.setMediaState(participantId, {audioEnabled: Boolean(message.audioEnabled), videoEnabled: Boolean(message.videoEnabled)});
       break;
+    case 'chat':
+      receiveChatMessage(participantId, message);
+      break;
     default:
       console.warn('Tipo de mensaje del canal de datos desconocido', message.kind);
   }
@@ -125,6 +174,7 @@ function registerSignalingEvents() {
   });
   signalingClient.on('participant-joined', message => {
     addRemoteParticipant(message.participantId, message.displayName);
+    chatPanel.appendNotice(`${message.displayName} se ha unido a la sala`);
   });
   signalingClient.on('signal', message => {
     peerConnectionManager.handleSignal(message.senderId, message.payload);
@@ -197,6 +247,7 @@ async function start() {
 copyLinkButton.addEventListener('click', copyRoomLink);
 controlsBar.onClick('microphone', toggleMicrophone);
 controlsBar.onClick('camera', toggleCamera);
+controlsBar.onClick('chat', toggleChatPanel);
 hangupButton.addEventListener('click', hangup);
 window.addEventListener('pagehide', () => {
   if (peerConnectionManager) {

@@ -13,6 +13,14 @@ export class ControlsBar {
     button.classList.toggle('is-off', !isActive);
   }
 
+  setLabel(controlName, label) {
+    this.buttonsByControlName[controlName].textContent = label;
+  }
+
+  setHighlighted(controlName, isHighlighted) {
+    this.buttonsByControlName[controlName].classList.toggle('is-highlighted', isHighlighted);
+  }
+
   setEnabled(controlName, isEnabled) {
     this.buttonsByControlName[controlName].disabled = !isEnabled;
   }
